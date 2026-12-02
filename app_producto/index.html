@@ -243,11 +243,6 @@
       color: var(--warn-text);
     }
 
-    .badge-out {
-      background: var(--err-bg);
-      color: var(--err-text);
-    }
-
     .empty-state {
       padding: 36px 18px;
       text-align: center;
@@ -284,7 +279,7 @@
           id="searchInput"
           class="search-input"
           type="search"
-          placeholder="Escribí un código o nombre de producto (ej. cable 2.5, térmica, 1042)..."
+          placeholder="Buscar por código (codigo_cruce) o descripción (stock.descrip)..."
           autocomplete="off"
           autofocus
         />
@@ -292,8 +287,8 @@
         <button id="refreshBtn" class="btn btn-primary" type="button">Actualizar</button>
       </div>
       <div class="search-help">
-        <span id="resultCount">Mostrando productos...</span>
-        <span>Coincidencia exacta, por palabras relacionadas y aproximada</span>
+        <span id="resultCount">Mostrando productos con stock...</span>
+        <span>Solo productos con stock · Busca en código y descripción</span>
       </div>
       <div id="errorBanner" class="banner error"></div>
     </section>
@@ -311,7 +306,7 @@
         </thead>
         <tbody id="resultsBody">
           <tr>
-            <td colspan="5" class="empty-state">Cargando datos desde Google Drive...</td>
+            <td colspan="5" class="empty-state">Cargando datos con stock desde Google Drive...</td>
           </tr>
         </tbody>
       </table>
@@ -320,7 +315,7 @@
 
   <script>
     // Reemplazá esta URL por la URL de implementación (/exec) de tu Google Apps Script
-    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyBow24UoYdqSSum1ZK8Tz0H0ktO_ZrMEEgUIXFXd9WObVtCaTR1B2uJem6kIbBDPlO/exec';
+    const APPS_SCRIPT_URL = 'PEGAR_AQUI_TU_URL_DE_IMPLEMENTACION_APPS_SCRIPT';
     const MAX_RESULTS_DEFAULT = 60;
 
     let catalogo = [];
@@ -331,8 +326,8 @@
     const resultsBody = document.getElementById('resultsBody');
     const resultCount = document.getElementById('resultCount');
     const metaStatus = document.getElementById('metaStatus');
-    const errorBanner = document.getElementById('errorBanner');
     const fileDateHeader = document.getElementById('fileDateHeader');
+    const errorBanner = document.getElementById('errorBanner');
 
     const formatoMoneda = new Intl.NumberFormat('es-AR', {
       style: 'currency',
@@ -376,14 +371,16 @@
       return dp[a.length][b.length];
     }
 
+    // Evalúa EXCLUSIVAMENTE codigo_cruce (_codNorm) y stock.descrip (_descNorm)
     function calcularRelevancia(item, queryNorm) {
       if (!queryNorm) return 1;
 
       const codNorm = item._codNorm;
       const descNorm = item._descNorm;
-      const combinado = `${codNorm} ${descNorm}`;
       const tokens = queryNorm.split(/\s+/).filter(Boolean);
-      const palabras = combinado.split(/\s+/).filter(Boolean);
+      const palabrasDesc = descNorm.split(/\s+/).filter(Boolean);
+      const palabrasCod = codNorm.split(/\s+/).filter(Boolean);
+      const palabrasPermitidas = palabrasCod.concat(palabrasDesc);
 
       let score = 0;
 
@@ -401,9 +398,8 @@
         } else if (descNorm.includes(tok)) {
           score += 25;
         } else {
-          // Búsqueda aproximada por palabra similar (ej. errores de tipeo o singular/plural)
           const tol = tok.length >= 6 ? 2 : tok.length >= 4 ? 1 : 0;
-          const tieneSimilar = tol > 0 && palabras.some(p => {
+          const tieneSimilar = tol > 0 && palabrasPermitidas.some(p => {
             if (p.length < 3) return false;
             return distanciaEdicionAcotada(tok, p.slice(0, Math.max(tok.length, p.length)), tol) <= tol;
           });
@@ -439,7 +435,7 @@
       }
 
       if (!q) {
-        resultCount.textContent = `Mostrando ${lista.length} de ${catalogo.length} productos únicos`;
+        resultCount.textContent = `Mostrando ${lista.length} de ${catalogo.length} productos con stock`;
       } else {
         resultCount.textContent = `${lista.length} resultado(s) relacionado(s) para "${searchInput.value.trim()}"`;
       }
@@ -448,7 +444,7 @@
         resultsBody.innerHTML = `
           <tr>
             <td colspan="5" class="empty-state">
-              No se encontraron productos relacionados con tu búsqueda.
+              No se encontraron productos con stock relacionados con tu búsqueda.
             </td>
           </tr>
         `;
@@ -457,9 +453,7 @@
 
       resultsBody.innerHTML = lista.map(item => {
         const stockNum = Number(item.stock) || 0;
-        let badgeClass = 'badge-ok';
-        if (stockNum <= 0) badgeClass = 'badge-out';
-        else if (stockNum <= 5) badgeClass = 'badge-low';
+        const badgeClass = stockNum <= 5 ? 'badge-low' : 'badge-ok';
 
         const precioFormateado = typeof item.precio === 'number'
           ? formatoMoneda.format(item.precio)
@@ -487,8 +481,15 @@
         .replace(/"/g, '&quot;');
     }
 
-function cargarDatos(forzar = false) {
-      if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL.includes('PEGAR_AQUI')) {
+    function extraerFechaDesdeNombre(nombreArchivo) {
+      if (!nombreArchivo) return '';
+      const m = String(nombreArchivo).match(/(\d{2})(\d{2})(\d{2})$/);
+      if (!m) return '';
+      return `${m[1]}/${m[2]}/20${m[3]}`;
+    }
+
+    function cargarDatos(forzar = false) {
+      if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL.includes('https://script.google.com/macros/s/AKfycbzg1v055_xtwIfLqAzbtLLDtr6-Nqjq_Mrg4dtPafIoRntdy4YLKhcju3i12cmFfi3z/exec')) {
         mostrarError('Configurá primero la constante APPS_SCRIPT_URL en index.html con la URL de implementación de Apps Script.');
         metaStatus.textContent = 'Sin configurar';
         fileDateHeader.textContent = 'Fecha de planilla: sin configurar';
@@ -503,7 +504,7 @@ function cargarDatos(forzar = false) {
 
       const timeout = setTimeout(() => {
         limpiarJsonp(cbName, scriptEl);
-        mostrarError('Google Apps Script tardó más de 45s en responder. Probá abrir la URL /exec directamente en el navegador para ver si pide permisos o si la hoja tiene demasiadas filas.');
+        mostrarError('Google Apps Script tardó más de 45s en responder.');
         metaStatus.textContent = 'Tiempo de espera agotado';
       }, 45000);
 
@@ -518,15 +519,17 @@ function cargarDatos(forzar = false) {
           return;
         }
 
-        catalogo = (data.items || []).map(item => ({
-          ...item,
-          _codNorm: normalizarTexto(item.codigo_cruce),
-          _descNorm: normalizarTexto(item.descripcion)
-        }));
+        catalogo = (data.items || [])
+          .filter(item => (Number(item.stock) || 0) > 0)
+          .map(item => ({
+            ...item,
+            _codNorm: normalizarTexto(item.codigo_cruce),
+            _descNorm: normalizarTexto(item.descripcion)
+          }));
 
-        const fechaPlanilla = data.fecha_archivo || extraerFechaDesdeNombre_(data.archivo) || '-';
+        const fechaPlanilla = data.fecha_archivo || extraerFechaDesdeNombre(data.archivo) || '-';
         fileDateHeader.textContent = `Fecha de planilla: ${fechaPlanilla}`;
-        metaStatus.textContent = `${data.archivo || 'Planilla'} · ${catalogo.length} ítems`;
+        metaStatus.textContent = `${data.archivo || 'Planilla'} · ${catalogo.length} ítems con stock`;
         renderizarResultados();
       };
 
@@ -541,13 +544,6 @@ function cargarDatos(forzar = false) {
       };
 
       document.body.appendChild(scriptEl);
-    }
-
-    function extraerFechaDesdeNombre_(nombreArchivo) {
-      if (!nombreArchivo) return '';
-      const m = String(nombreArchivo).match(/(\d{2})(\d{2})(\d{2})$/);
-      if (!m) return '';
-      return `${m[1]}/${m[2]}/20${m[3]}`;
     }
 
     function limpiarJsonp(cbName, scriptEl) {
