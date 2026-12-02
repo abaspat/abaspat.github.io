@@ -315,7 +315,7 @@
 
   <script>
     // Reemplazá esta URL por la URL de implementación (/exec) de tu Google Apps Script
-    const APPS_SCRIPT_URL = 'PEGAR_AQUI_TU_URL_DE_IMPLEMENTACION_APPS_SCRIPT';
+    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyLbyQZRSvJEyaUkRMcjZfNkNyrnE6_vEy7F94JM68fkTyI389lvOOAvX8g5ZoiYhs/exec';
     const MAX_RESULTS_DEFAULT = 60;
 
     let catalogo = [];
@@ -489,7 +489,7 @@
     }
 
     function cargarDatos(forzar = false) {
-      if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL.includes('https://script.google.com/macros/s/AKfycbzg1v055_xtwIfLqAzbtLLDtr6-Nqjq_Mrg4dtPafIoRntdy4YLKhcju3i12cmFfi3z/exec')) {
+      if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL.includes('https://script.google.com/macros/s/AKfycbyLbyQZRSvJEyaUkRMcjZfNkNyrnE6_vEy7F94JM68fkTyI389lvOOAvX8g5ZoiYhs/exec')) {
         mostrarError('Configurá primero la constante APPS_SCRIPT_URL en index.html con la URL de implementación de Apps Script.');
         metaStatus.textContent = 'Sin configurar';
         fileDateHeader.textContent = 'Fecha de planilla: sin configurar';
