@@ -169,12 +169,14 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 12px;
-      overflow: hidden;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
       box-shadow: 0 2px 8px rgba(16, 24, 40, 0.04);
     }
 
     table {
       width: 100%;
+      min-width: 640px;
       border-collapse: collapse;
     }
 
@@ -191,6 +193,7 @@
       text-transform: uppercase;
       letter-spacing: 0.04em;
       color: var(--muted);
+      white-space: nowrap;
     }
 
     tr:last-child td {
@@ -223,6 +226,11 @@
     .date-cell {
       white-space: nowrap;
       color: var(--muted);
+      text-align: right;
+    }
+
+    th.num-cell, th.price-cell, th.date-cell {
+      text-align: right;
     }
 
     .badge {
@@ -250,8 +258,17 @@
     }
 
     @media (max-width: 720px) {
-      th:nth-child(4), td:nth-child(4) { display: none; }
-      .search-row { flex-direction: column; align-items: stretch; }
+      main {
+        padding: 0 12px 36px;
+      }
+      .search-row {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      th, td {
+        padding: 10px 11px;
+        font-size: 0.88rem;
+      }
     }
   </style>
 </head>
@@ -288,7 +305,7 @@
       </div>
       <div class="search-help">
         <span id="resultCount">Mostrando productos con stock...</span>
-        <span>Solo productos con stock · Busca en código y descripción</span>
+        <span>Deslizá la tabla hacia los lados en celular · Busca en código y descripción</span>
       </div>
       <div id="errorBanner" class="banner error"></div>
     </section>
@@ -297,11 +314,11 @@
       <table>
         <thead>
           <tr>
-            <th>Código</th>
-            <th>Descripción</th>
-            <th class="num-cell">Stock</th>
-            <th class="date-cell">Últ. actualización</th>
-            <th class="price-cell">Precio</th>
+            <th>CODIGO</th>
+            <th>DESCRIPCION</th>
+            <th class="price-cell">PRECIO</th>
+            <th class="num-cell">STOCK</th>
+            <th class="date-cell">ULT. ACTUALIZACION</th>
           </tr>
         </thead>
         <tbody id="resultsBody">
@@ -314,7 +331,6 @@
   </main>
 
   <script>
-    // Reemplazá esta URL por la URL de implementación (/exec) de tu Google Apps Script
     const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzAhp-QtxrJKtSDrhUjtIQWFEZJO2AR6oZtzj9yHqMAT_SsvoljPd23ze3RxxlvD9jn/exec';
     const MAX_RESULTS_DEFAULT = 60;
 
@@ -463,11 +479,11 @@
           <tr>
             <td class="code-cell">${escapeHtml(item.codigo_cruce)}</td>
             <td>${escapeHtml(item.descripcion)}</td>
+            <td class="price-cell">${precioFormateado}</td>
             <td class="num-cell">
               <span class="badge ${badgeClass}">${formatoNumero.format(stockNum)}</span>
             </td>
             <td class="date-cell">${escapeHtml(item.fecha || '-')}</td>
-            <td class="price-cell">${precioFormateado}</td>
           </tr>
         `;
       }).join('');
@@ -504,7 +520,7 @@
 
       const timeout = setTimeout(() => {
         limpiarJsonp(cbName, scriptEl);
-        mostrarError('Google Apps Script tardó más de 45s en responder.');
+        mostrarError('Apps Script tardó más de 45s en responder.');
         metaStatus.textContent = 'Tiempo de espera agotado';
       }, 45000);
 
@@ -539,7 +555,7 @@
       scriptEl.onerror = () => {
         clearTimeout(timeout);
         limpiarJsonp(cbName, scriptEl);
-        mostrarError('Error al cargar el script de Google Apps Script. Verificá que la implementación esté publicada para "Cualquier persona".');
+        mostrarError('Error al cargar el script. Verificá que la implementación esté publicada para "Cualquier persona".');
         metaStatus.textContent = 'Error de red';
       };
 
