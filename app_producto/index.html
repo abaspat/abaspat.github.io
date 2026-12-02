@@ -306,7 +306,7 @@
         </thead>
         <tbody id="resultsBody">
           <tr>
-            <td colspan="5" class="empty-state">Cargando datos con stock desde Google Drive...</td>
+            <td colspan="5" class="empty-state">Cargando datos...</td>
           </tr>
         </tbody>
       </table>
@@ -489,7 +489,7 @@
     }
 
     function cargarDatos(forzar = false) {
-      if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL.includes('https://script.google.com/macros/s/AKfycbzAhp-QtxrJKtSDrhUjtIQWFEZJO2AR6oZtzj9yHqMAT_SsvoljPd23ze3RxxlvD9jn/exec')) {
+      if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL.includes('PEGAR_AQUI')) {
         mostrarError('Configurá primero la constante APPS_SCRIPT_URL en index.html con la URL de implementación de Apps Script.');
         metaStatus.textContent = 'Sin configurar';
         fileDateHeader.textContent = 'Fecha de planilla: sin configurar';
@@ -513,7 +513,7 @@
         limpiarJsonp(cbName, scriptEl);
 
         if (!data || !data.ok) {
-          mostrarError((data && data.error) || 'No se pudo leer la planilla desde Apps Script.');
+          mostrarError((data && data.error) || 'No se pudo leer la planilla.');
           metaStatus.textContent = 'Error en planilla';
           fileDateHeader.textContent = 'Fecha de planilla: no disponible';
           return;
