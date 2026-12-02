@@ -270,7 +270,7 @@
         />
         <div>
           <h1 class="brand-title">Consulta de Stock y Precios</h1>
-          <p class="brand-sub">Búsqueda por código o descripción relacionada</p>
+          <p class="brand-sub" id="fileDateHeader">Fecha de planilla: cargando...</p>
         </div>
       </div>
       <div class="meta-status" id="metaStatus">Cargando planilla...</div>
@@ -332,6 +332,7 @@
     const resultCount = document.getElementById('resultCount');
     const metaStatus = document.getElementById('metaStatus');
     const errorBanner = document.getElementById('errorBanner');
+    const fileDateHeader = document.getElementById('fileDateHeader');
 
     const formatoMoneda = new Intl.NumberFormat('es-AR', {
       style: 'currency',
@@ -486,24 +487,25 @@
         .replace(/"/g, '&quot;');
     }
 
-    function cargarDatos() {
+function cargarDatos(forzar = false) {
       if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL.includes('PEGAR_AQUI')) {
         mostrarError('Configurá primero la constante APPS_SCRIPT_URL en index.html con la URL de implementación de Apps Script.');
         metaStatus.textContent = 'Sin configurar';
+        fileDateHeader.textContent = 'Fecha de planilla: sin configurar';
         return;
       }
 
       errorBanner.style.display = 'none';
       metaStatus.textContent = 'Sincronizando...';
 
-      const cbName = 'cbCruce_' + Date.now();
+      const cbName = 'cbCruce_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
       const scriptEl = document.createElement('script');
 
       const timeout = setTimeout(() => {
         limpiarJsonp(cbName, scriptEl);
-        mostrarError('La consulta a Google Apps Script tardó demasiado en responder.');
-        metaStatus.textContent = 'Error de conexión';
-      }, 20000);
+        mostrarError('Google Apps Script tardó más de 45s en responder. Probá abrir la URL /exec directamente en el navegador para ver si pide permisos o si la hoja tiene demasiadas filas.');
+        metaStatus.textContent = 'Tiempo de espera agotado';
+      }, 45000);
 
       window[cbName] = (data) => {
         clearTimeout(timeout);
@@ -512,6 +514,7 @@
         if (!data || !data.ok) {
           mostrarError((data && data.error) || 'No se pudo leer la planilla desde Apps Script.');
           metaStatus.textContent = 'Error en planilla';
+          fileDateHeader.textContent = 'Fecha de planilla: no disponible';
           return;
         }
 
@@ -521,12 +524,15 @@
           _descNorm: normalizarTexto(item.descripcion)
         }));
 
-        metaStatus.textContent = `Planilla: ${data.archivo} · ${catalogo.length} ítems`;
+        const fechaPlanilla = data.fecha_archivo || extraerFechaDesdeNombre_(data.archivo) || '-';
+        fileDateHeader.textContent = `Fecha de planilla: ${fechaPlanilla}`;
+        metaStatus.textContent = `${data.archivo || 'Planilla'} · ${catalogo.length} ítems`;
         renderizarResultados();
       };
 
+      const actionParam = forzar ? 'force' : 'catalog';
       const sep = APPS_SCRIPT_URL.includes('?') ? '&' : '?';
-      scriptEl.src = `${APPS_SCRIPT_URL}${sep}action=catalog&callback=${encodeURIComponent(cbName)}&_=${Date.now()}`;
+      scriptEl.src = `${APPS_SCRIPT_URL}${sep}action=${actionParam}&callback=${encodeURIComponent(cbName)}&_=${Date.now()}`;
       scriptEl.onerror = () => {
         clearTimeout(timeout);
         limpiarJsonp(cbName, scriptEl);
@@ -535,6 +541,13 @@
       };
 
       document.body.appendChild(scriptEl);
+    }
+
+    function extraerFechaDesdeNombre_(nombreArchivo) {
+      if (!nombreArchivo) return '';
+      const m = String(nombreArchivo).match(/(\d{2})(\d{2})(\d{2})$/);
+      if (!m) return '';
+      return `${m[1]}/${m[2]}/20${m[3]}`;
     }
 
     function limpiarJsonp(cbName, scriptEl) {
@@ -555,7 +568,7 @@
       searchInput.focus();
       renderizarResultados();
     });
-    refreshBtn.addEventListener('click', cargarDatos);
+    refreshBtn.addEventListener('click', () => cargarDatos(true));
 
     cargarDatos();
   </script>
