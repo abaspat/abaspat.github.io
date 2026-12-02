@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Consulta de Stock y Precios — Abastecedora Patagónica</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --surface: #ffffff;
+      --text: #14213d;
+      --muted: #5c677d;
+      --primary: #0b4f8a;
+      --primary-dark: #073660;
+      --border: #dfe5ee;
+      --ok-bg: #e8f7ee;
+      --ok-text: #166534;
+      --warn-bg: #fef3c7;
+      --warn-text: #92400e;
+      --err-bg: #fee2e2;
+      --err-text: #991b1b;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 20px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .header-inner {
+      max-width: 1060px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand img {
+      height: 44px;
+      width: auto;
+      object-fit: contain;
+      display: block;
+    }
+
+    .brand-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .brand-sub {
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin: 2px 0 0;
+    }
+
+    .meta-status {
+      font-size: 0.82rem;
+      color: var(--muted);
+      text-align: right;
+    }
+
+    main {
+      max-width: 1060px;
+      margin: 24px auto;
+      padding: 0 20px 48px;
+    }
+
+    .search-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      box-shadow: 0 2px 8px rgba(16, 24, 40, 0.04);
+    }
+
+    .search-row {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .search-input {
+      flex: 1;
+      padding: 12px 14px;
+      font-size: 1rem;
+      border: 1.5px solid var(--border);
+      border-radius: 8px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    .search-input:focus {
+      border-color: var(--primary);
+    }
+
+    .btn {
+      padding: 12px 16px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      cursor: pointer;
+    }
+
+    .btn:hover {
+      background: #f8fafc;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-dark);
+    }
+
+    .search-help {
+      margin-top: 8px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .banner {
+      margin-top: 16px;
+      padding: 12px 14px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      display: none;
+    }
+
+    .banner.error {
+      display: block;
+      background: var(--err-bg);
+      color: var(--err-text);
+    }
+
+    .table-wrap {
+      margin-top: 18px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 2px 8px rgba(16, 24, 40, 0.04);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    th, td {
+      padding: 12px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.92rem;
+    }
+
+    th {
+      background: #f8fafc;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    tr:hover td {
+      background: #f9fbfe;
+    }
+
+    .code-cell {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .num-cell {
+      text-align: right;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .price-cell {
+      font-weight: 700;
+      text-align: right;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .date-cell {
+      white-space: nowrap;
+      color: var(--muted);
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+
+    .badge-ok {
+      background: var(--ok-bg);
+      color: var(--ok-text);
+    }
+
+    .badge-low {
+      background: var(--warn-bg);
+      color: var(--warn-text);
+    }
+
+    .badge-out {
+      background: var(--err-bg);
+      color: var(--err-text);
+    }
+
+    .empty-state {
+      padding: 36px 18px;
+      text-align: center;
+      color: var(--muted);
+    }
+
+    @media (max-width: 720px) {
+      th:nth-child(4), td:nth-child(4) { display: none; }
+      .search-row { flex-direction: column; align-items: stretch; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <img
+          src="https://raw.githubusercontent.com/abaspat/homepage/5afa68e6bd5b77f5d94a8a33b9389ae04c7c3b2c/logo.png"
+          alt="Logo Abastecedora Patagónica"
+        />
+        <div>
+          <h1 class="brand-title">Consulta de Stock y Precios</h1>
+          <p class="brand-sub">Búsqueda por código o descripción relacionada</p>
+        </div>
+      </div>
+      <div class="meta-status" id="metaStatus">Cargando planilla...</div>
+    </div>
+  </header>
+
+  <main>
+    <section class="search-card">
+      <div class="search-row">
+        <input
+          id="searchInput"
+          class="search-input"
+          type="search"
+          placeholder="Escribí un código o nombre de producto (ej. cable 2.5, térmica, 1042)..."
+          autocomplete="off"
+          autofocus
+        />
+        <button id="clearBtn" class="btn" type="button">Limpiar</button>
+        <button id="refreshBtn" class="btn btn-primary" type="button">Actualizar</button>
+      </div>
+      <div class="search-help">
+        <span id="resultCount">Mostrando productos...</span>
+        <span>Coincidencia exacta, por palabras relacionadas y aproximada</span>
+      </div>
+      <div id="errorBanner" class="banner error"></div>
+    </section>
+
+    <section class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Código</th>
+            <th>Descripción</th>
+            <th class="num-cell">Stock</th>
+            <th class="date-cell">Últ. actualización</th>
+            <th class="price-cell">Precio</th>
+          </tr>
+        </thead>
+        <tbody id="resultsBody">
+          <tr>
+            <td colspan="5" class="empty-state">Cargando datos desde Google Drive...</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <script>
+    // Reemplazá esta URL por la URL de implementación (/exec) de tu Google Apps Script
+    const APPS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzVIcMBD6P1v868N7TtQ41zGYA7nIjhJClaXbIw15u_TXUrTebirs46fdnpGU97yTGF/exec';
+    const MAX_RESULTS_DEFAULT = 60;
+
+    let catalogo = [];
+
+    const searchInput = document.getElementById('searchInput');
+    const clearBtn = document.getElementById('clearBtn');
+    const refreshBtn = document.getElementById('refreshBtn');
+    const resultsBody = document.getElementById('resultsBody');
+    const resultCount = document.getElementById('resultCount');
+    const metaStatus = document.getElementById('metaStatus');
+    const errorBanner = document.getElementById('errorBanner');
+
+    const formatoMoneda = new Intl.NumberFormat('es-AR', {
+      style: 'currency',
+      currency: 'ARS',
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+
+    const formatoNumero = new Intl.NumberFormat('es-AR', {
+      maximumFractionDigits: 2
+    });
+
+    function normalizarTexto(str) {
+      return String(str || '')
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9.]+/g, ' ')
+        .trim();
+    }
+
+    function distanciaEdicionAcotada(a, b, maxDist) {
+      if (Math.abs(a.length - b.length) > maxDist) return maxDist + 1;
+      const dp = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0));
+      for (let i = 0; i <= a.length; i++) dp[i][0] = i;
+      for (let j = 0; j <= b.length; j++) dp[0][j] = j;
+
+      for (let i = 1; i <= a.length; i++) {
+        let minFila = maxDist + 1;
+        for (let j = 1; j <= b.length; j++) {
+          const costo = a[i - 1] === b[j - 1] ? 0 : 1;
+          dp[i][j] = Math.min(
+            dp[i - 1][j] + 1,
+            dp[i][j - 1] + 1,
+            dp[i - 1][j - 1] + costo
+          );
+          if (dp[i][j] < minFila) minFila = dp[i][j];
+        }
+        if (minFila > maxDist) return maxDist + 1;
+      }
+      return dp[a.length][b.length];
+    }
+
+    function calcularRelevancia(item, queryNorm) {
+      if (!queryNorm) return 1;
+
+      const codNorm = item._codNorm;
+      const descNorm = item._descNorm;
+      const combinado = `${codNorm} ${descNorm}`;
+      const tokens = queryNorm.split(/\s+/).filter(Boolean);
+      const palabras = combinado.split(/\s+/).filter(Boolean);
+
+      let score = 0;
+
+      if (codNorm === queryNorm) score += 200;
+      else if (codNorm.startsWith(queryNorm)) score += 140;
+      else if (codNorm.includes(queryNorm)) score += 100;
+
+      if (descNorm.startsWith(queryNorm)) score += 90;
+      else if (descNorm.includes(queryNorm)) score += 70;
+
+      let todasCoinciden = true;
+      for (const tok of tokens) {
+        if (codNorm.includes(tok)) {
+          score += 35;
+        } else if (descNorm.includes(tok)) {
+          score += 25;
+        } else {
+          // Búsqueda aproximada por palabra similar (ej. errores de tipeo o singular/plural)
+          const tol = tok.length >= 6 ? 2 : tok.length >= 4 ? 1 : 0;
+          const tieneSimilar = tol > 0 && palabras.some(p => {
+            if (p.length < 3) return false;
+            return distanciaEdicionAcotada(tok, p.slice(0, Math.max(tok.length, p.length)), tol) <= tol;
+          });
+
+          if (tieneSimilar) {
+            score += 12;
+          } else {
+            todasCoinciden = false;
+          }
+        }
+      }
+
+      if (tokens.length > 1 && todasCoinciden) {
+        score += 40;
+      }
+
+      return score;
+    }
+
+    function renderizarResultados() {
+      const q = normalizarTexto(searchInput.value);
+
+      let lista;
+      if (!q) {
+        lista = catalogo.slice(0, MAX_RESULTS_DEFAULT);
+      } else {
+        lista = catalogo
+          .map(item => ({ item, score: calcularRelevancia(item, q) }))
+          .filter(x => x.score > 0)
+          .sort((a, b) => b.score - a.score)
+          .slice(0, 100)
+          .map(x => x.item);
+      }
+
+      if (!q) {
+        resultCount.textContent = `Mostrando ${lista.length} de ${catalogo.length} productos únicos`;
+      } else {
+        resultCount.textContent = `${lista.length} resultado(s) relacionado(s) para "${searchInput.value.trim()}"`;
+      }
+
+      if (lista.length === 0) {
+        resultsBody.innerHTML = `
+          <tr>
+            <td colspan="5" class="empty-state">
+              No se encontraron productos relacionados con tu búsqueda.
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      resultsBody.innerHTML = lista.map(item => {
+        const stockNum = Number(item.stock) || 0;
+        let badgeClass = 'badge-ok';
+        if (stockNum <= 0) badgeClass = 'badge-out';
+        else if (stockNum <= 5) badgeClass = 'badge-low';
+
+        const precioFormateado = typeof item.precio === 'number'
+          ? formatoMoneda.format(item.precio)
+          : escapeHtml(item.precio);
+
+        return `
+          <tr>
+            <td class="code-cell">${escapeHtml(item.codigo_cruce)}</td>
+            <td>${escapeHtml(item.descripcion)}</td>
+            <td class="num-cell">
+              <span class="badge ${badgeClass}">${formatoNumero.format(stockNum)}</span>
+            </td>
+            <td class="date-cell">${escapeHtml(item.fecha || '-')}</td>
+            <td class="price-cell">${precioFormateado}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function cargarDatos() {
+      if (!APPS_SCRIPT_URL || APPS_SCRIPT_URL.includes('PEGAR_AQUI')) {
+        mostrarError('Configurá primero la constante APPS_SCRIPT_URL en index.html con la URL de implementación de Apps Script.');
+        metaStatus.textContent = 'Sin configurar';
+        return;
+      }
+
+      errorBanner.style.display = 'none';
+      metaStatus.textContent = 'Sincronizando con Google Drive...';
+
+      const cbName = 'cbCruce_' + Date.now();
+      const scriptEl = document.createElement('script');
+
+      const timeout = setTimeout(() => {
+        limpiarJsonp(cbName, scriptEl);
+        mostrarError('La consulta a Google Apps Script tardó demasiado en responder.');
+        metaStatus.textContent = 'Error de conexión';
+      }, 20000);
+
+      window[cbName] = (data) => {
+        clearTimeout(timeout);
+        limpiarJsonp(cbName, scriptEl);
+
+        if (!data || !data.ok) {
+          mostrarError((data && data.error) || 'No se pudo leer la planilla desde Apps Script.');
+          metaStatus.textContent = 'Error en planilla';
+          return;
+        }
+
+        catalogo = (data.items || []).map(item => ({
+          ...item,
+          _codNorm: normalizarTexto(item.codigo_cruce),
+          _descNorm: normalizarTexto(item.descripcion)
+        }));
+
+        metaStatus.textContent = `Planilla: ${data.archivo} · ${catalogo.length} ítems`;
+        renderizarResultados();
+      };
+
+      const sep = APPS_SCRIPT_URL.includes('?') ? '&' : '?';
+      scriptEl.src = `${APPS_SCRIPT_URL}${sep}action=catalog&callback=${encodeURIComponent(cbName)}&_=${Date.now()}`;
+      scriptEl.onerror = () => {
+        clearTimeout(timeout);
+        limpiarJsonp(cbName, scriptEl);
+        mostrarError('Error al cargar el script de Google Apps Script. Verificá que la implementación esté publicada para "Cualquier persona".');
+        metaStatus.textContent = 'Error de red';
+      };
+
+      document.body.appendChild(scriptEl);
+    }
+
+    function limpiarJsonp(cbName, scriptEl) {
+      try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+      if (scriptEl && scriptEl.parentNode) {
+        scriptEl.parentNode.removeChild(scriptEl);
+      }
+    }
+
+    function mostrarError(msg) {
+      errorBanner.textContent = msg;
+      errorBanner.style.display = 'block';
+    }
+
+    searchInput.addEventListener('input', renderizarResultados);
+    clearBtn.addEventListener('click', () => {
+      searchInput.value = '';
+      searchInput.focus();
+      renderizarResultados();
+    });
+    refreshBtn.addEventListener('click', cargarDatos);
+
+    cargarDatos();
+  </script>
+</body>
+</html>
